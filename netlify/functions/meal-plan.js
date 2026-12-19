@@ -15,7 +15,7 @@ exports.handler = async (event) => {
       return {
         statusCode: 500,
         body: JSON.stringify({
-          error: "Gemini API key is missing. Check Netlify environment variables."
+          error: "Gemini API key is missing."
         })
       };
     }
@@ -26,6 +26,7 @@ exports.handler = async (event) => {
 
     const prompt = `
 You are MealMate AI.
+
 ${ingredientText}
 
 Suggest one meal. Include:
@@ -39,7 +40,7 @@ Use simple English and affordable ingredients.
 `;
 
     const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
       {
         method: "POST",
         headers: {
@@ -47,7 +48,8 @@ Use simple English and affordable ingredients.
           "x-goog-api-key": apiKey
         },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }]
+          model: "gemini-3.5-flash-lite",
+          input: prompt
         })
       }
     );
@@ -65,11 +67,14 @@ Use simple English and affordable ingredients.
       };
     }
 
-    const mealPlan = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    const mealPlan = (data.steps || [])
+      .filter(step => step.type === "model_output")
+      .flatMap(step => step.content || [])
+      .filter(item => item.type === "text")
+      .map(item => item.text)
+      .join("\n");
 
     if (!mealPlan) {
-      console.error("EMPTY GEMINI RESPONSE:", JSON.stringify(data));
-
       return {
         statusCode: 502,
         body: JSON.stringify({
