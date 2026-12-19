@@ -1,3 +1,4 @@
+
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return {
@@ -13,7 +14,9 @@ exports.handler = async (event) => {
     if (!apiKey) {
       return {
         statusCode: 500,
-        body: JSON.stringify({ error: "Gemini API key is missing." })
+        body: JSON.stringify({
+          error: "Gemini API key is missing. Check Netlify environment variables."
+        })
       };
     }
 
@@ -52,24 +55,45 @@ Use simple English and affordable ingredients.
     const data = await response.json();
 
     if (!response.ok) {
+      console.error("GEMINI ERROR:", JSON.stringify(data));
+
       return {
         statusCode: 502,
-        body: JSON.stringify({ error: "Gemini request failed." })
+        body: JSON.stringify({
+          error: data.error?.message || "Gemini request failed."
+        })
       };
     }
 
     const mealPlan = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
+    if (!mealPlan) {
+      console.error("EMPTY GEMINI RESPONSE:", JSON.stringify(data));
+
+      return {
+        statusCode: 502,
+        body: JSON.stringify({
+          error: "Gemini returned an empty response."
+        })
+      };
+    }
+
     return {
       statusCode: 200,
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify({ mealPlan })
     };
 
   } catch (error) {
+    console.error("MEAL PLAN ERROR:", error);
+
     return {
       statusCode: 500,
-      body: JSON.stringify({ error: "Server error." })
+      body: JSON.stringify({
+        error: error.message || "Unknown server error."
+      })
     };
   }
 };
